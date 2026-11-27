@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 440" role="img" aria-label="Shieldmaiden archer">
+  <!-- Original artwork: Norse shieldmaiden with a longbow -->
+  <defs>
+    <linearGradient id="cloak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6b4a2b"/>
+      <stop offset="1" stop-color="#3d2814"/>
+    </linearGradient>
+    <linearGradient id="tunic" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3f7a5a"/>
+      <stop offset="1" stop-color="#24503a"/>
+    </linearGradient>
+    <linearGradient id="hair" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f3d27a"/>
+      <stop offset="1" stop-color="#c99a3a"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#1c120a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- ground shadow -->
+    <ellipse cx="150" cy="420" rx="95" ry="14" fill="#000" opacity=".35" stroke="none"/>
+    <!-- fur cloak behind -->
+    <path d="M88 150 Q60 290 70 400 L230 400 Q240 290 212 150 Z" fill="url(#cloak)"/>
+    <!-- legs + boots -->
+    <path d="M118 320 L112 400 L140 400 L146 320 Z" fill="#4a3220"/>
+    <path d="M154 320 L160 400 L188 400 L182 320 Z" fill="#4a3220"/>
+    <path d="M104 396 Q104 384 116 384 L142 384 L144 408 L102 408 Z" fill="#2a1a0e"/>
+    <path d="M158 384 L186 384 Q198 384 198 396 L198 408 L156 408 Z" fill="#2a1a0e"/>
+    <!-- tunic -->
+    <path d="M104 160 Q150 145 196 160 L204 330 Q150 345 96 330 Z" fill="url(#tunic)"/>
+    <!-- belt -->
+    <rect x="98" y="262" width="104" height="18" fill="#5a3a1c"/>
+    <rect x="140" y="259" width="22" height="24" rx="3" fill="#d9a441"/>
+    <!-- fur collar -->
+    <path d="M92 158 Q110 132 150 140 Q190 132 208 158 Q196 178 150 172 Q104 178 92 158 Z" fill="#e8dcc4"/>
+    <!-- back arm drawing the string -->
+    <path d="M198 175 Q232 190 230 222" fill="none" stroke-width="20" stroke="#1c120a"/>
+    <path d="M198 175 Q232 190 230 222" fill="none" stroke-width="12" stroke="#f0c9a0"/>
+    <!-- longbow -->
+    <path d="M58 80 Q10 215 58 350" fill="none" stroke-width="11" stroke="#1c120a"/>
+    <path d="M58 80 Q10 215 58 350" fill="none" stroke-width="6" stroke="#9a6232"/>
+    <line x1="58" y1="80" x2="230" y2="222" stroke-width="2" stroke="#efe6d2"/>
+    <line x1="230" y1="222" x2="58" y2="350" stroke-width="2" stroke="#efe6d2"/>
+    <!-- arrow -->
+    <line x1="40" y1="222" x2="230" y2="222" stroke-width="4" stroke="#3a2510"/>
+    <path d="M26 222 L46 212 L46 232 Z" fill="#b8c0c8"/>
+    <path d="M220 214 L238 222 L220 230" fill="#c0392b" stroke-width="3"/>
+    <!-- front arm holding the bow -->
+    <path d="M110 178 Q70 200 44 220" fill="none" stroke-width="20" stroke="#1c120a"/>
+    <path d="M110 178 Q70 200 44 220" fill="none" stroke-width="12" stroke="#f0c9a0"/>
+    <circle cx="42" cy="221" r="10" fill="#f0c9a0"/>
+    <!-- braids -->
+    <path d="M116 92 Q96 150 104 210" fill="none" stroke-width="16" stroke="#1c120a"/>
+    <path d="M116 92 Q96 150 104 210" fill="none" stroke-width="9" stroke="url(#hair)" stroke-dasharray="10 3"/>
+    <path d="M184 92 Q204 150 196 210" fill="none" stroke-width="16" stroke="#1c120a"/>
+    <path d="M184 92 Q204 150 196 210" fill="none" stroke-width="9" stroke="url(#hair)" stroke-dasharray="10 3"/>
+    <!-- head -->
+    <ellipse cx="150" cy="96" rx="40" ry="46" fill="#f0c9a0"/>
+    <!-- hair top -->
+    <path d="M108 96 Q106 44 150 44 Q194 44 192 96 Q180 70 150 68 Q120 70 108 96 Z" fill="url(#hair)"/>
+    <!-- woad war paint -->
+    <path d="M126 92 L174 92" stroke="#3a6fb0" stroke-width="7" opacity=".85"/>
+    <!-- eyes -->
+    <path d="M130 100 Q136 96 142 100" fill="none" stroke-width="4"/>
+    <path d="M158 100 Q164 96 170 100" fill="none" stroke-width="4"/>
+    <!-- determined mouth -->
+    <path d="M140 122 Q150 118 160 122" fill="none" stroke-width="4"/>
+  </g>
+</svg>

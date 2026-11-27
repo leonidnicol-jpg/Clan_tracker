@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 440" role="img" aria-label="Viking berserker">
+  <!-- Original artwork: bearded Norse berserker with axe and round shield -->
+  <defs>
+    <radialGradient id="shield" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#b97a42"/>
+      <stop offset="1" stop-color="#7a4a20"/>
+    </radialGradient>
+    <linearGradient id="beard" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d0642a"/>
+      <stop offset="1" stop-color="#8f3a12"/>
+    </linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e6ecf1"/>
+      <stop offset="1" stop-color="#8b97a3"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#1c120a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <ellipse cx="150" cy="420" rx="110" ry="15" fill="#000" opacity=".35" stroke="none"/>
+    <!-- legs -->
+    <path d="M104 310 L96 400 L136 400 L142 310 Z" fill="#5b4632"/>
+    <path d="M158 310 L164 400 L204 400 L196 310 Z" fill="#5b4632"/>
+    <path d="M86 396 Q86 382 100 382 L138 382 L140 410 L84 410 Z" fill="#2a1a0e"/>
+    <path d="M162 382 L200 382 Q214 382 214 396 L216 410 L160 410 Z" fill="#2a1a0e"/>
+    <!-- broad torso, fur vest -->
+    <path d="M86 160 Q150 136 214 160 L222 320 Q150 338 78 320 Z" fill="#8a2e22"/>
+    <path d="M86 160 Q100 230 96 320 L78 320 L86 160 Z" fill="#6e5a44"/>
+    <path d="M214 160 Q200 230 204 320 L222 320 L214 160 Z" fill="#6e5a44"/>
+    <rect x="80" y="262" width="140" height="20" fill="#3a2510"/>
+    <circle cx="150" cy="272" r="13" fill="#d9a441"/>
+    <!-- axe arm (raised, right side) -->
+    <path d="M210 172 Q248 150 250 100" fill="none" stroke-width="30" stroke="#1c120a"/>
+    <path d="M210 172 Q248 150 250 100" fill="none" stroke-width="22" stroke="#e8b48a"/>
+    <!-- arm ring -->
+    <path d="M236 140 L256 132" stroke-width="10" stroke="#1c120a"/>
+    <path d="M236 140 L256 132" stroke-width="5" stroke="#d9a441"/>
+    <!-- axe -->
+    <line x1="252" y1="30" x2="246" y2="130" stroke-width="12" stroke="#1c120a"/>
+    <line x1="252" y1="30" x2="246" y2="130" stroke-width="6" stroke="#7a4a20"/>
+    <path d="M250 40 Q296 30 292 78 Q270 70 252 76 Z" fill="url(#steel)"/>
+    <circle cx="250" cy="102" r="14" fill="#e8b48a"/>
+    <!-- round shield (left side) -->
+    <circle cx="74" cy="232" r="66" fill="url(#shield)" stroke-width="7"/>
+    <circle cx="74" cy="232" r="66" fill="none" stroke="#5d6770" stroke-width="5"/>
+    <path d="M74 166 L74 298 M8 232 L140 232" stroke="#2e5c8a" stroke-width="12" opacity=".9"/>
+    <circle cx="74" cy="232" r="16" fill="url(#steel)"/>
+    <!-- head -->
+    <ellipse cx="150" cy="98" rx="42" ry="44" fill="#e8b48a"/>
+    <!-- simple iron cap helmet with nose guard (no horns) -->
+    <path d="M106 92 Q106 44 150 42 Q194 44 194 92 Z" fill="url(#steel)"/>
+    <path d="M106 92 L194 92" stroke-width="8"/>
+    <path d="M146 92 L146 118 L154 118 L154 92 Z" fill="#8b97a3"/>
+    <!-- fierce brows + eyes -->
+    <path d="M122 104 L140 110" stroke-width="5"/>
+    <path d="M178 104 L160 110" stroke-width="5"/>
+    <circle cx="133" cy="114" r="3.5" fill="#1c120a"/>
+    <circle cx="167" cy="114" r="3.5" fill="#1c120a"/>
+    <!-- big braided beard -->
+    <path d="M110 118 Q110 176 150 196 Q190 176 190 118 Q170 134 150 132 Q130 134 110 118 Z" fill="url(#beard)"/>
+    <path d="M138 180 L134 222 L150 214 L166 222 L162 180" fill="url(#beard)"/>
+    <path d="M138 204 L162 204" stroke="#d9a441" stroke-width="6"/>
+    <!-- mouth (battle shout) -->
+    <ellipse cx="150" cy="148" rx="10" ry="8" fill="#5a1a10"/>
+  </g>
+</svg>

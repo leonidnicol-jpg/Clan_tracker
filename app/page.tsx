@@ -1,69 +1,69 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+import Link from "next/link";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { heroImages } from "@/lib/heroes";
+import { listClans } from "@/lib/stats";
+import { tagToSlug } from "@/lib/tags";
+import { AddClanForm } from "./AddClanForm";
 
 export default function Home() {
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+    <div className="home-stage">
+      <Suspense fallback={<div className="hero-slot left" />}>
+        <Hero side="left" />
+      </Suspense>
+      <main className="home">
+        <p className="runes" aria-hidden>
+          ᚠ ᚢ ᚦ ᚨ ᚱ ᚲ ᚷ ᚹ
+        </p>
+        <h1>Clan Tracker</h1>
+        <p className="lede">
+          Enter a Clash of Clans clan tag to track war, CWL and Clan Capital performance for every member.
+          History is recorded from the moment a clan is added.
+        </p>
+        <AddClanForm />
+        <Suspense fallback={null}>
+          <TrackedClans />
+        </Suspense>
       </main>
+      <Suspense fallback={<div className="hero-slot right" />}>
+        <Hero side="right" />
+      </Suspense>
     </div>
+  );
+}
+
+async function Hero({ side }: { side: "left" | "right" }) {
+  await connection();
+  return (
+    <div className={`hero-slot ${side}`}>
+      {heroImages(side)
+        .slice(0, 2)
+        .map((src, i) => (
+          <img key={src} src={src} alt="" className={i === 0 ? "hero-main" : "hero-sidekick"} />
+        ))}
+    </div>
+  );
+}
+
+async function TrackedClans() {
+  await connection();
+  const clans = listClans();
+  if (!clans.length) return null;
+  return (
+    <section className="tracked">
+      <h2>Tracked clans</h2>
+      <ul>
+        {clans.map((c) => (
+          <li key={c.tag}>
+            <Link href={`/clan/${tagToSlug(c.tag)}`}>
+              {c.badge_url && <img src={c.badge_url} alt="" width={32} height={32} />}
+              <span className="name">{c.name}</span>
+              <span className="tag">{c.tag}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
