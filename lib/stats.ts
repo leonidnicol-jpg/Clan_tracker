@@ -243,14 +243,20 @@ export function raidStats(clanTag: string, period: Period | null) {
 
   const counts = d
     .prepare(
-      `SELECT COUNT(*) AS n, SUM(roster_tracked = 0) AS untracked FROM raids
+      `SELECT COUNT(*) AS n,
+              SUM(roster_tracked = 0 AND roster_estimated = 1) AS estimated,
+              SUM(NOT EXISTS (SELECT 1 FROM raid_members rm WHERE rm.raid_id = raids.id)) AS no_members
+       FROM raids
        WHERE clan_tag = ? AND state = 'ended' AND end_time > ? AND end_time <= ?`,
     )
-    .get(clanTag, after, until) as { n: number; untracked: number | null };
+    .get(clanTag, after, until) as { n: number; estimated: number | null; no_members: number | null };
 
   return {
     raidCount: counts.n,
-    untrackedRosterCount: counts.untracked ?? 0,
+    /** Weekends from before tracking: skippers were filled in from the roster. */
+    estimatedCount: counts.estimated ?? 0,
+    /** Weekends the API returned without any member list. */
+    noMemberCount: counts.no_members ?? 0,
     rows: rows.map<RaidStatRow>((r) => ({
       ...r,
       avg_loot: r.attacks ? r.loot / r.attacks : null,
@@ -392,6 +398,7 @@ export interface RaidRow {
   total_attacks: number | null;
   districts_destroyed: number | null;
   roster_tracked: number;
+  roster_estimated: number;
   participants: number;
   attacks_used: number;
   missed: number;

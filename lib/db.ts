@@ -142,6 +142,9 @@ CREATE TABLE IF NOT EXISTS raids (
   -- 1 when we saw the raid while it was ongoing, so members who never
   -- attacked are known and counted as missing all their attacks.
   roster_tracked      INTEGER NOT NULL DEFAULT 0,
+  -- 1 when the raid wasn't watched live and the members who skipped it were
+  -- filled in from the clan roster of that weekend (see estimateSkippers).
+  roster_estimated    INTEGER NOT NULL DEFAULT 0,
   updated_at          TEXT NOT NULL,
   UNIQUE (clan_tag, start_time)
 );
@@ -180,6 +183,7 @@ const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
   ["raids", "districts_destroyed", "INTEGER"],
   ["raids", "offensive_reward", "INTEGER"],
   ["raids", "defensive_reward", "INTEGER"],
+  ["raids", "roster_estimated", "INTEGER NOT NULL DEFAULT 0"],
 ];
 
 function migrate(db: DatabaseSync) {

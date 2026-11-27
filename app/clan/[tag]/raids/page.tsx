@@ -98,7 +98,9 @@ async function Raids({ params }: Pick<PageProps<"/clan/[tag]/raids">, "params">)
                 </span>
               </summary>
               {list.length === 0 ? (
-                <p className="muted small raid-empty">No member data for this weekend.</p>
+                <p className="muted small raid-empty">
+                  The API didn&apos;t include a member list for this weekend, so it only counts toward clan totals.
+                </p>
               ) : (
                 <div className="table-wrap">
                   <table className="raid-table">
@@ -140,9 +142,12 @@ async function Raids({ params }: Pick<PageProps<"/clan/[tag]/raids">, "params">)
                   </table>
                 </div>
               )}
-              {!r.roster_tracked && !ongoing && (
+              {!r.roster_tracked && !ongoing && list.length > 0 && (
                 <p className="muted small raid-empty">
-                  <ShieldIcon /> Before tracking started, so only members who raided are listed.
+                  <ShieldIcon />
+                  {r.roster_estimated
+                    ? "Before tracking started: members who didn't raid were filled in from the clan roster, so each counts as 5 missed attacks."
+                    : "Before tracking started, so only members who raided are listed."}
                 </p>
               )}
             </details>

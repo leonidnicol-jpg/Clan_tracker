@@ -207,7 +207,7 @@ function WarSection({ tag, slug, scope, period }: { tag: string; slug: string; s
 }
 
 function RaidSection({ tag, slug, period }: { tag: string; slug: string; period: Period | null }) {
-  const { raidCount, untrackedRosterCount, rows } = raidStats(tag, period);
+  const { raidCount, estimatedCount, noMemberCount, rows } = raidStats(tag, period);
   if (!rows.length) return <Empty>No finished raid weekends recorded in this range yet.</Empty>;
 
   const loot = rows.reduce((s, r) => s + r.loot, 0);
@@ -223,10 +223,17 @@ function RaidSection({ tag, slug, period }: { tag: string; slug: string; period:
         <StatTile icon={<SwordsIcon />} label="Attacks" value={fmtInt(attacks)} note={`${fmtInt(attacks ? loot / attacks : null)} gold each`} />
         <StatTile icon={<ShieldIcon />} label="Missed attacks" value={fmtInt(missed)} tone={missed > 0 ? "bad" : "good"} />
       </div>
-      {untrackedRosterCount > 0 && (
+      {estimatedCount > 0 && (
         <p className="notice small">
-          {untrackedRosterCount} weekend{untrackedRosterCount === 1 ? "" : "s"} happened before tracking started. For
-          those, only members who raided are listed. Members who skipped them entirely aren&apos;t counted as missed.
+          {estimatedCount} weekend{estimatedCount === 1 ? "" : "s"} happened before tracking started. The API only lists
+          members who raided, so everyone who was in the clan when tracking began is counted too: skipping a weekend
+          counts as 5 missed attacks.
+        </p>
+      )}
+      {noMemberCount > 0 && (
+        <p className="notice small">
+          {noMemberCount} older weekend{noMemberCount === 1 ? "" : "s"} came without a member list from the API, so{" "}
+          {noMemberCount === 1 ? "it only counts" : "they only count"} toward clan totals.
         </p>
       )}
       <Podium slug={slug} rows={byLoot} metric={(r: { loot: number }) => r.loot} format={fmtCompact} unit="capital gold" />

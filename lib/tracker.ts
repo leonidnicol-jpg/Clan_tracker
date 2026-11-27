@@ -310,12 +310,78 @@ function closeStaleWars(clanTag: string) {
 // Clan Capital raid weekends
 // ---------------------------------------------------------------------------
 
+type RosterEvent = { player_tag: string; name: string; event: "join" | "leave"; at: string };
+
+/**
+ * Returns a function that tells who was in the clan at a given moment, rebuilt from the
+ * current roster and the join/leave log. Members who were already in the clan when tracking
+ * started are assumed to have been there before it too (the API doesn't say when anyone joined).
+ */
+function rosterHistory(clanTag: string) {
+  const d = db();
+  const current = d
+    .prepare(`SELECT player_tag, name FROM clan_members WHERE clan_tag = ?`)
+    .all(clanTag) as { player_tag: string; name: string }[];
+  const events = d
+    .prepare(`SELECT player_tag, name, event, at FROM member_events WHERE clan_tag = ? ORDER BY at, id`)
+    .all(clanTag) as RosterEvent[];
+
+  const first = new Map<string, RosterEvent>();
+  for (const e of events) if (!first.has(e.player_tag)) first.set(e.player_tag, e);
+  const atTrackingStart = new Map<string, string>();
+  for (const m of current) if (!first.has(m.player_tag)) atTrackingStart.set(m.player_tag, m.name);
+  for (const [tag, e] of first) if (e.event === "leave") atTrackingStart.set(tag, e.name); // left later
+
+  return (iso: string) => {
+    const roster = new Map(atTrackingStart);
+    for (const e of events) {
+      if (e.at > iso) break;
+      if (e.event === "join") roster.set(e.player_tag, e.name);
+      else roster.delete(e.player_tag);
+    }
+    return roster;
+  };
+}
+
+/**
+ * Weekends we didn't watch live only list the members who raided. Everyone else who was in the
+ * clan for the whole weekend is added with 0 attacks, so skipping counts as missing all 5.
+ * Weekends the API returned without any member list are left alone: there's nothing to compare.
+ */
+function estimateSkippers(clanTag: string) {
+  const d = db();
+  const raids = d
+    .prepare(
+      `SELECT r.id, r.start_time, r.end_time FROM raids r
+       WHERE r.clan_tag = ? AND r.state = 'ended' AND r.roster_tracked = 0 AND r.roster_estimated = 0
+         AND EXISTS (SELECT 1 FROM raid_members rm WHERE rm.raid_id = r.id)`,
+    )
+    .all(clanTag) as { id: number; start_time: string; end_time: string }[];
+  if (!raids.length) return;
+  const hasRoster = (d.prepare(`SELECT COUNT(*) AS n FROM clan_members WHERE clan_tag = ?`).get(clanTag) as { n: number }).n;
+  if (!hasRoster) return; // roster not loaded yet; try again next poll
+
+  const rosterAt = rosterHistory(clanTag);
+  const add = d.prepare(
+    `INSERT OR IGNORE INTO raid_members (raid_id, player_tag, name, attacks, attack_limit, bonus_attack_limit, loot)
+     VALUES (?, ?, ?, 0, 5, 0, 0)`,
+  );
+  const mark = d.prepare(`UPDATE raids SET roster_estimated = 1 WHERE id = ?`);
+  tx(() => {
+    for (const r of raids) {
+      const atEnd = rosterAt(r.end_time);
+      for (const [tag, name] of rosterAt(r.start_time)) if (atEnd.has(tag)) add.run(r.id, tag, name);
+      mark.run(r.id);
+    }
+  });
+}
+
 async function pollRaids(clanTag: string, firstPoll: boolean) {
   const { items } = await getRaidSeasons(clanTag, firstPoll ? 10 : 2);
   const d = db();
   const roster = d
-    .prepare(`SELECT player_tag, name FROM clan_members WHERE clan_tag = ?`)
-    .all(clanTag) as { player_tag: string; name: string }[];
+    .prepare(`SELECT player_tag, name, joined_at FROM clan_members WHERE clan_tag = ?`)
+    .all(clanTag) as { player_tag: string; name: string; joined_at: string | null }[];
 
   for (const season of items ?? []) {
     const start = apiTime(season.startTime);
@@ -381,23 +447,28 @@ async function pollRaids(clanTag: string, firstPoll: boolean) {
         // Members who haven't attacked yet aren't in the API response. Track them with
         // 0 attacks and the base limit of 5, so they count as missed if they never raid.
         // The 6th (bonus) attack only counts if the API says they unlocked it.
-        const rosterTags = new Set(roster.map((r) => r.player_tag));
+        // Members who joined after the weekend started aren't expected to raid: they may
+        // already have used their attacks in their previous clan.
+        const expected = roster.filter((r) => !r.joined_at || r.joined_at <= start);
+        const expectedTags = new Set(expected.map((r) => r.player_tag));
         const addIdle = d.prepare(
           `INSERT OR IGNORE INTO raid_members (raid_id, player_tag, name, attacks, attack_limit, bonus_attack_limit, loot)
            VALUES (?, ?, ?, 0, 5, 0, 0)`,
         );
-        for (const r of roster) if (!participants.has(r.player_tag)) addIdle.run(raidId, r.player_tag, r.name);
-        // Someone who left the clan without attacking shouldn't be charged with missed attacks.
+        for (const r of expected) if (!participants.has(r.player_tag)) addIdle.run(raidId, r.player_tag, r.name);
+        // Someone who left the clan (or joined mid-weekend) without attacking isn't charged.
         const idle = d
           .prepare(`SELECT player_tag FROM raid_members WHERE raid_id = ? AND attacks = 0`)
           .all(raidId) as { player_tag: string }[];
         const del = d.prepare(`DELETE FROM raid_members WHERE raid_id = ? AND player_tag = ?`);
         for (const i of idle) {
-          if (!rosterTags.has(i.player_tag) && !participants.has(i.player_tag)) del.run(raidId, i.player_tag);
+          if (!expectedTags.has(i.player_tag) && !participants.has(i.player_tag)) del.run(raidId, i.player_tag);
         }
       }
     });
   }
+
+  estimateSkippers(clanTag);
 }
 
 // ---------------------------------------------------------------------------
