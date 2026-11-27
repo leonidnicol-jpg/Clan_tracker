@@ -46,3 +46,7 @@ COC_API_TOKEN=... npm start        # or run under pm2 / systemd
 ```
 
 Back up `data/clan-tracker.db`. It holds all history.
+
+## License
+
+All rights reserved. See [LICENSE](LICENSE). Viewing the code is fine; copying or reusing it is not allowed without permission.
