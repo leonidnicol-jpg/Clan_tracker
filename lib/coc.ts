@@ -40,13 +40,57 @@ const enc = (tag: string) => encodeURIComponent(tag);
 
 // ---- Types (only the fields we use) ----
 
+export interface ApiIconUrls {
+  tiny?: string;
+  small?: string;
+  medium?: string;
+  large?: string;
+}
+
+export interface ApiLeague {
+  name: string;
+  iconUrls?: ApiIconUrls;
+}
+
+export interface ApiClanMember {
+  tag: string;
+  name: string;
+  role?: string; // "leader" | "coLeader" | "admin" (elder) | "member"
+  expLevel?: number;
+  townHallLevel?: number;
+  trophies?: number;
+  builderBaseTrophies?: number;
+  league?: ApiLeague;
+  clanRank?: number;
+  donations?: number;
+  donationsReceived?: number;
+}
+
 export interface ApiClan {
   tag: string;
   name: string;
+  type?: string;
+  description?: string;
+  location?: { name: string; countryCode?: string };
+  chatLanguage?: { name: string };
   clanLevel: number;
+  clanPoints?: number;
+  clanCapitalPoints?: number;
   members: number;
-  badgeUrls?: { small?: string; medium?: string; large?: string };
-  memberList?: { tag: string; name: string; townHallLevel?: number; role?: string }[];
+  badgeUrls?: ApiIconUrls;
+  requiredTrophies?: number;
+  requiredTownhallLevel?: number;
+  warFrequency?: string;
+  warWinStreak?: number;
+  warWins?: number;
+  warTies?: number;
+  warLosses?: number;
+  isWarLogPublic?: boolean;
+  warLeague?: { name: string };
+  capitalLeague?: { name: string };
+  clanCapital?: { capitalHallLevel?: number };
+  labels?: { name: string; iconUrls?: ApiIconUrls }[];
+  memberList?: ApiClanMember[];
 }
 
 export interface ApiAttack {
@@ -54,6 +98,8 @@ export interface ApiAttack {
   defenderTag: string;
   stars: number;
   destructionPercentage: number;
+  order?: number;
+  duration?: number;
 }
 
 export interface ApiWarMember {
@@ -62,11 +108,15 @@ export interface ApiWarMember {
   townhallLevel?: number;
   mapPosition?: number;
   attacks?: ApiAttack[];
+  opponentAttacks?: number;
 }
 
 export interface ApiWarClan {
   tag: string;
   name: string;
+  clanLevel?: number;
+  badgeUrls?: ApiIconUrls;
+  attacks?: number;
   stars: number;
   destructionPercentage: number;
   members?: ApiWarMember[];
@@ -77,6 +127,7 @@ export interface ApiWar {
   teamSize?: number;
   attacksPerMember?: number;
   preparationStartTime?: string;
+  startTime?: string;
   endTime?: string;
   clan: ApiWarClan;
   opponent: ApiWarClan;
@@ -94,6 +145,10 @@ export interface ApiRaidSeason {
   endTime: string;
   capitalTotalLoot?: number;
   raidsCompleted?: number;
+  totalAttacks?: number;
+  enemyDistrictsDestroyed?: number;
+  offensiveReward?: number;
+  defensiveReward?: number;
   members?: {
     tag: string;
     name: string;

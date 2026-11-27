@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Geist, Geist_Mono, Germania_One } from "next/font/google";
+import { Sky } from "./components/Sky";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -29,6 +30,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${display.variable}`}>
       <body>
+        <Sky />
         <header className="site-header">
           <Link href="/" className="logo">
             <span className="logo-shield" aria-hidden />

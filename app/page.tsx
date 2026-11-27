@@ -1,10 +1,36 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { CoinIcon, ScrollIcon, SwordsIcon, TrophyIcon, UsersIcon } from "@/app/components/icons";
+import { ClanBadge, RuneDivider } from "@/app/components/ui";
+import { fmtInt } from "@/lib/format";
 import { heroImages } from "@/lib/heroes";
-import { listClans } from "@/lib/stats";
+import { clanInfo, listClans } from "@/lib/stats";
 import { tagToSlug } from "@/lib/tags";
 import { AddClanForm } from "./AddClanForm";
+
+const FEATURES = [
+  {
+    icon: <TrophyIcon />,
+    title: "Leaderboards",
+    text: "Stars, hit rate, missed attacks and defense, for all time or month by month.",
+  },
+  {
+    icon: <ScrollIcon />,
+    title: "War log",
+    text: "Every war and CWL round, attack by attack, with who still has to hit.",
+  },
+  {
+    icon: <CoinIcon />,
+    title: "Raid weekends",
+    text: "Capital gold and attacks per member. The 6th attack only counts if it was unlocked.",
+  },
+  {
+    icon: <UsersIcon />,
+    title: "Members",
+    text: "Roster, donations, and a log of who joined and who left.",
+  },
+];
 
 export default function Home() {
   return (
@@ -13,15 +39,24 @@ export default function Home() {
         <Hero side="left" />
       </Suspense>
       <main className="home">
-        <p className="runes" aria-hidden>
-          ᚠ ᚢ ᚦ ᚨ ᚱ ᚲ ᚷ ᚹ
-        </p>
-        <h1>Clan Tracker</h1>
-        <p className="lede">
-          Enter a Clash of Clans clan tag to track war, CWL and Clan Capital performance for every member.
-          History is recorded from the moment a clan is added.
-        </p>
-        <AddClanForm />
+        <section className="home-hero">
+          <RuneDivider runes="ᚠ ᚢ ᚦ ᚨ ᚱ ᚲ ᚷ ᚹ" />
+          <h1>Clan Tracker</h1>
+          <p className="lede">War, CWL and Clan Capital stats for every member of your clan.</p>
+          <AddClanForm />
+          <p className="hint">Your clan tag is under the clan name in-game, for example #2PQU0LCJV.</p>
+        </section>
+
+        <ul className="features">
+          {FEATURES.map((f) => (
+            <li key={f.title} className="feature">
+              <span className="feature-icon">{f.icon}</span>
+              <h2>{f.title}</h2>
+              <p>{f.text}</p>
+            </li>
+          ))}
+        </ul>
+
         <Suspense fallback={null}>
           <TrackedClans />
         </Suspense>
@@ -52,17 +87,31 @@ async function TrackedClans() {
   if (!clans.length) return null;
   return (
     <section className="tracked">
-      <h2>Tracked clans</h2>
-      <ul>
-        {clans.map((c) => (
-          <li key={c.tag}>
-            <Link href={`/clan/${tagToSlug(c.tag)}`}>
-              {c.badge_url && <img src={c.badge_url} alt="" width={32} height={32} />}
-              <span className="name">{c.name}</span>
-              <span className="tag">{c.tag}</span>
-            </Link>
-          </li>
-        ))}
+      <h2 className="sky-heading">
+        <SwordsIcon /> Tracked clans
+      </h2>
+      <ul className="clan-cards">
+        {clans.map((c) => {
+          const info = clanInfo(c);
+          return (
+            <li key={c.tag}>
+              <Link href={`/clan/${tagToSlug(c.tag)}`} className="clan-card">
+                <ClanBadge src={c.badge_url} size={56} />
+                <span className="clan-card-text">
+                  <span className="clan-card-name">{c.name}</span>
+                  <span className="clan-card-meta">
+                    <span className="mono">{c.tag}</span> · Level {c.level} · {c.member_count}/50
+                  </span>
+                  {info?.warWins != null && (
+                    <span className="clan-card-meta">
+                      {fmtInt(info.warWins)} war wins{info.warLeague ? ` · ${info.warLeague}` : ""}
+                    </span>
+                  )}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

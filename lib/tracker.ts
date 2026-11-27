@@ -2,6 +2,7 @@ import { db, tx } from "./db";
 import {
   ApiWar,
   ApiWarClan,
+  ApiWarMember,
   CocApiError,
   apiTime,
   getClan,
@@ -11,6 +12,7 @@ import {
   getRaidSeasons,
   type ApiClan,
 } from "./coc";
+import type { ClanInfo } from "./stats";
 
 const POLL_INTERVAL_MS = 10 * 60 * 1000; // normal check-in per clan
 const END_GRACE_MS = 20 * 1000; // poll this long after a war ends to grab final results
@@ -22,25 +24,86 @@ const nowIso = () => new Date().toISOString();
 // Clan + roster
 // ---------------------------------------------------------------------------
 
+function toClanInfo(c: ApiClan): ClanInfo {
+  return {
+    description: c.description ?? "",
+    type: c.type ?? null,
+    location: c.location?.name ?? null,
+    chatLanguage: c.chatLanguage?.name ?? null,
+    clanPoints: c.clanPoints ?? null,
+    capitalPoints: c.clanCapitalPoints ?? null,
+    requiredTrophies: c.requiredTrophies ?? null,
+    requiredTownhall: c.requiredTownhallLevel ?? null,
+    warFrequency: c.warFrequency ?? null,
+    warWinStreak: c.warWinStreak ?? null,
+    warWins: c.warWins ?? null,
+    warTies: c.warTies ?? null,
+    warLosses: c.warLosses ?? null,
+    isWarLogPublic: c.isWarLogPublic ?? null,
+    warLeague: c.warLeague?.name ?? null,
+    capitalLeague: c.capitalLeague?.name ?? null,
+    capitalHallLevel: c.clanCapital?.capitalHallLevel ?? null,
+    labels: (c.labels ?? []).map((l) => ({ name: l.name, icon: l.iconUrls?.small ?? null })),
+  };
+}
+
 export function saveClan(clan: ApiClan, isNew: boolean) {
   const d = db();
+  const info = JSON.stringify(toClanInfo(clan));
   tx(() => {
     if (isNew) {
       d.prepare(
-        `INSERT INTO clans (tag, name, badge_url, level, member_count, added_at, next_poll_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      ).run(clan.tag, clan.name, clan.badgeUrls?.medium ?? null, clan.clanLevel, clan.members, nowIso(), nowIso());
+        `INSERT INTO clans (tag, name, badge_url, level, member_count, added_at, next_poll_at, info_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(clan.tag, clan.name, clan.badgeUrls?.medium ?? null, clan.clanLevel, clan.members, nowIso(), nowIso(), info);
     } else {
       d.prepare(
-        `UPDATE clans SET name = ?, badge_url = ?, level = ?, member_count = ? WHERE tag = ?`,
-      ).run(clan.name, clan.badgeUrls?.medium ?? null, clan.clanLevel, clan.members, clan.tag);
+        `UPDATE clans SET name = ?, badge_url = ?, level = ?, member_count = ?, info_json = ? WHERE tag = ?`,
+      ).run(clan.name, clan.badgeUrls?.medium ?? null, clan.clanLevel, clan.members, info, clan.tag);
     }
-    d.prepare(`DELETE FROM clan_members WHERE clan_tag = ?`).run(clan.tag);
-    const ins = d.prepare(
-      `INSERT INTO clan_members (clan_tag, player_tag, name, th, role) VALUES (?, ?, ?, ?, ?)`,
+
+    const list = clan.memberList;
+    const prev = d
+      .prepare(`SELECT player_tag, name, th FROM clan_members WHERE clan_tag = ?`)
+      .all(clan.tag) as { player_tag: string; name: string; th: number | null }[];
+    // Never treat a missing/empty roster in a response as "everyone left".
+    if (!list || (list.length === 0 && prev.length > 0)) return;
+
+    // First time we see this clan's roster: everyone is "already a member", no join events.
+    const baseline = prev.length === 0;
+    const now = nowIso();
+    const prevTags = new Set(prev.map((p) => p.player_tag));
+    const currentTags = new Set(list.map((m) => m.tag));
+
+    const upsert = d.prepare(
+      `INSERT INTO clan_members (clan_tag, player_tag, name, th, role, exp_level, trophies, builder_trophies,
+         league_name, league_icon, donations, donations_received, clan_rank, joined_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (clan_tag, player_tag) DO UPDATE SET name = excluded.name, th = excluded.th,
+         role = excluded.role, exp_level = excluded.exp_level, trophies = excluded.trophies,
+         builder_trophies = excluded.builder_trophies, league_name = excluded.league_name,
+         league_icon = excluded.league_icon, donations = excluded.donations,
+         donations_received = excluded.donations_received, clan_rank = excluded.clan_rank`,
     );
-    for (const m of clan.memberList ?? []) {
-      ins.run(clan.tag, m.tag, m.name, m.townHallLevel ?? null, m.role ?? null);
+    const logEvent = d.prepare(
+      `INSERT INTO member_events (clan_tag, player_tag, name, th, event, at) VALUES (?, ?, ?, ?, ?, ?)`,
+    );
+
+    for (const m of list) {
+      const joined = !baseline && !prevTags.has(m.tag);
+      upsert.run(
+        clan.tag, m.tag, m.name, m.townHallLevel ?? null, m.role ?? null, m.expLevel ?? null, m.trophies ?? null,
+        m.builderBaseTrophies ?? null, m.league?.name ?? null, m.league?.iconUrls?.small ?? null,
+        m.donations ?? null, m.donationsReceived ?? null, m.clanRank ?? null, joined ? now : null,
+      );
+      if (joined) logEvent.run(clan.tag, m.tag, m.name, m.townHallLevel ?? null, "join", now);
+    }
+
+    const remove = d.prepare(`DELETE FROM clan_members WHERE clan_tag = ? AND player_tag = ?`);
+    for (const p of prev) {
+      if (currentTags.has(p.player_tag)) continue;
+      remove.run(clan.tag, p.player_tag);
+      logEvent.run(clan.tag, p.player_tag, p.name, p.th, "leave", now);
     }
   });
 }
@@ -66,7 +129,7 @@ function saveWar(
   const prep = apiTime(war.preparationStartTime);
   const end = apiTime(war.endTime);
   if (!sides || !prep || !end) return null;
-  if (war.state !== "inWar" && war.state !== "warEnded") return null; // nothing to record yet
+  if (war.state !== "preparation" && war.state !== "inWar" && war.state !== "warEnded") return null;
 
   const d = db();
   const existing = d
@@ -78,53 +141,81 @@ function saveWar(
   // Final results are already stored.
   if (existing && existing.state === "warEnded") return end;
 
+  const { us, them } = sides;
   const attacksPerMember = type === "cwl" ? 1 : (war.attacksPerMember ?? 2);
+  const start = apiTime(war.startTime);
+  const theirBadge = them.badgeUrls?.medium ?? them.badgeUrls?.small ?? null;
 
   tx(() => {
     let warId: number;
     if (existing) {
       warId = existing.id;
       d.prepare(
-        `UPDATE wars SET type = ?, state = ?, opponent_name = ?, end_time = ?, team_size = ?,
-           attacks_per_member = ?, cwl_season = ?, war_tag = ?, clan_stars = ?, opponent_stars = ?,
-           clan_destruction = ?, opponent_destruction = ?, updated_at = ?
+        `UPDATE wars SET type = ?, state = ?, opponent_name = ?, opponent_badge = ?, start_time = ?, end_time = ?,
+           team_size = ?, attacks_per_member = ?, cwl_season = ?, war_tag = ?, clan_stars = ?, opponent_stars = ?,
+           clan_destruction = ?, opponent_destruction = ?, clan_attacks = ?, opponent_attacks = ?, updated_at = ?
          WHERE id = ?`,
       ).run(
-        type, war.state, sides.them.name, end, war.teamSize ?? null, attacksPerMember,
-        extra.season ?? null, extra.warTag ?? null, sides.us.stars, sides.them.stars,
-        sides.us.destructionPercentage, sides.them.destructionPercentage, nowIso(), warId,
+        type, war.state, them.name, theirBadge, start, end, war.teamSize ?? null, attacksPerMember,
+        extra.season ?? null, extra.warTag ?? null, us.stars, them.stars, us.destructionPercentage,
+        them.destructionPercentage, us.attacks ?? null, them.attacks ?? null, nowIso(), warId,
       );
       d.prepare(`DELETE FROM war_members WHERE war_id = ?`).run(warId);
+      d.prepare(`DELETE FROM war_attacks WHERE war_id = ?`).run(warId);
     } else {
       const r = d
         .prepare(
-          `INSERT INTO wars (clan_tag, type, state, opponent_tag, opponent_name, preparation_start_time,
-             end_time, team_size, attacks_per_member, cwl_season, war_tag, clan_stars, opponent_stars,
-             clan_destruction, opponent_destruction, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO wars (clan_tag, type, state, opponent_tag, opponent_name, opponent_badge, preparation_start_time,
+             start_time, end_time, team_size, attacks_per_member, cwl_season, war_tag, clan_stars, opponent_stars,
+             clan_destruction, opponent_destruction, clan_attacks, opponent_attacks, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
-          clanTag, type, war.state, sides.them.tag, sides.them.name, prep, end, war.teamSize ?? null,
-          attacksPerMember, extra.season ?? null, extra.warTag ?? null, sides.us.stars, sides.them.stars,
-          sides.us.destructionPercentage, sides.them.destructionPercentage, nowIso(),
+          clanTag, type, war.state, them.tag, them.name, theirBadge, prep, start, end, war.teamSize ?? null,
+          attacksPerMember, extra.season ?? null, extra.warTag ?? null, us.stars, them.stars,
+          us.destructionPercentage, them.destructionPercentage, us.attacks ?? null, them.attacks ?? null, nowIso(),
         );
       warId = Number(r.lastInsertRowid);
     }
 
-    const ins = d.prepare(
+    const insMember = d.prepare(
       `INSERT INTO war_members (war_id, player_tag, name, th, map_position, attacks_used, stars,
          destruction_total, three_stars)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
-    for (const m of sides.us.members ?? []) {
+    for (const m of us.members ?? []) {
       const attacks = m.attacks ?? [];
-      ins.run(
+      insMember.run(
         warId, m.tag, m.name, m.townhallLevel ?? null, m.mapPosition ?? null, attacks.length,
         attacks.reduce((s, a) => s + a.stars, 0),
         attacks.reduce((s, a) => s + a.destructionPercentage, 0),
         attacks.filter((a) => a.stars === 3).length,
       );
     }
+
+    // Individual attacks, both directions, for hit rates, defenses and the war detail page.
+    const insAttack = d.prepare(
+      `INSERT INTO war_attacks (war_id, side, attack_order, attacker_tag, attacker_name, attacker_th, attacker_pos,
+         defender_tag, defender_name, defender_th, defender_pos, stars, destruction, duration)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    const byTag = (members: ApiWarMember[] | undefined) => new Map((members ?? []).map((m) => [m.tag, m]));
+    const ours = byTag(us.members);
+    const theirs = byTag(them.members);
+    const record = (side: "attack" | "defense", attackers: ApiWarMember[] | undefined, defenders: Map<string, ApiWarMember>) => {
+      for (const m of attackers ?? []) {
+        for (const a of m.attacks ?? []) {
+          const def = defenders.get(a.defenderTag);
+          insAttack.run(
+            warId, side, a.order ?? null, m.tag, m.name, m.townhallLevel ?? null, m.mapPosition ?? null,
+            a.defenderTag, def?.name ?? null, def?.townhallLevel ?? null, def?.mapPosition ?? null,
+            a.stars, a.destructionPercentage, a.duration ?? null,
+          );
+        }
+      }
+    };
+    record("attack", us.members, theirs);
+    record("defense", them.members, ours);
   });
   return war.state === "inWar" ? end : null;
 }
@@ -148,12 +239,8 @@ async function pollCwl(clanTag: string): Promise<{ active: boolean; nextEnd: str
   ).run(clanTag, group.season, group.state);
 
   const tagStatus = d.prepare(`SELECT ours FROM cwl_war_tags WHERE clan_tag = ? AND war_tag = ?`);
-  const markTag = d.prepare(
-    `INSERT OR IGNORE INTO cwl_war_tags (clan_tag, war_tag, ours) VALUES (?, ?, ?)`,
-  );
-  const ourWarEnded = d.prepare(
-    `SELECT state FROM wars WHERE clan_tag = ? AND war_tag = ?`,
-  );
+  const markTag = d.prepare(`INSERT OR IGNORE INTO cwl_war_tags (clan_tag, war_tag, ours) VALUES (?, ?, ?)`);
+  const ourWarState = d.prepare(`SELECT state FROM wars WHERE clan_tag = ? AND war_tag = ?`);
 
   let nextEnd: string | null = null;
   let ourEndedRounds = 0;
@@ -163,7 +250,7 @@ async function pollCwl(clanTag: string): Promise<{ active: boolean; nextEnd: str
       const known = tagStatus.get(clanTag, warTag) as { ours: number } | undefined;
       if (known && known.ours === 0) continue;
       if (known) {
-        const w = ourWarEnded.get(clanTag, warTag) as { state: string } | undefined;
+        const w = ourWarState.get(clanTag, warTag) as { state: string } | undefined;
         if (w?.state === "warEnded") {
           ourEndedRounds++;
           break; // our war for this round is final
@@ -196,6 +283,9 @@ async function pollCwl(clanTag: string): Promise<{ active: boolean; nextEnd: str
 }
 
 async function pollCurrentWar(clanTag: string, cwlActive: boolean): Promise<{ nextEnd: string | null; note?: string }> {
+  // Clans can't fight regular wars during CWL, and /currentwar can mirror the
+  // league war then. League wars are recorded through the CWL endpoints instead.
+  if (cwlActive) return { nextEnd: null };
   let war: ApiWar;
   try {
     war = await getCurrentWar(clanTag);
@@ -205,8 +295,6 @@ async function pollCurrentWar(clanTag: string, cwlActive: boolean): Promise<{ ne
     }
     throw err;
   }
-  // During CWL, /currentwar may mirror the league war; that's recorded via the league endpoints.
-  if (cwlActive && war.attacksPerMember === 1) return { nextEnd: null };
   return { nextEnd: saveWar(clanTag, war, "regular") };
 }
 
@@ -234,27 +322,44 @@ async function pollRaids(clanTag: string, firstPoll: boolean) {
     const end = apiTime(season.endTime);
     if (!start || !end) continue;
 
+    const totals = [
+      season.totalAttacks ?? null,
+      season.enemyDistrictsDestroyed ?? null,
+      season.offensiveReward ?? null,
+      season.defensiveReward ?? null,
+    ];
+
     const existing = d
       .prepare(`SELECT id, state FROM raids WHERE clan_tag = ? AND start_time = ?`)
       .get(clanTag, start) as { id: number; state: string } | undefined;
-    if (existing?.state === "ended") continue; // already final
+    if (existing?.state === "ended") {
+      // Already final. Only fill in weekend totals that older versions didn't store.
+      d.prepare(
+        `UPDATE raids SET total_attacks = COALESCE(total_attacks, ?), districts_destroyed = COALESCE(districts_destroyed, ?),
+           offensive_reward = COALESCE(offensive_reward, ?), defensive_reward = COALESCE(defensive_reward, ?)
+         WHERE id = ?`,
+      ).run(...totals, existing.id);
+      continue;
+    }
 
     tx(() => {
       let raidId: number;
       if (existing) {
         raidId = existing.id;
         d.prepare(
-          `UPDATE raids SET state = ?, end_time = ?, total_loot = ?, raids_completed = ?, updated_at = ?,
+          `UPDATE raids SET state = ?, end_time = ?, total_loot = ?, raids_completed = ?, total_attacks = ?,
+             districts_destroyed = ?, offensive_reward = ?, defensive_reward = ?, updated_at = ?,
              roster_tracked = roster_tracked OR ? WHERE id = ?`,
-        ).run(season.state, end, season.capitalTotalLoot ?? 0, season.raidsCompleted ?? 0, nowIso(),
+        ).run(season.state, end, season.capitalTotalLoot ?? 0, season.raidsCompleted ?? 0, ...totals, nowIso(),
           season.state === "ongoing" ? 1 : 0, raidId);
       } else {
         const r = d
           .prepare(
-            `INSERT INTO raids (clan_tag, state, start_time, end_time, total_loot, raids_completed, roster_tracked, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO raids (clan_tag, state, start_time, end_time, total_loot, raids_completed, total_attacks,
+               districts_destroyed, offensive_reward, defensive_reward, roster_tracked, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
-          .run(clanTag, season.state, start, end, season.capitalTotalLoot ?? 0, season.raidsCompleted ?? 0,
+          .run(clanTag, season.state, start, end, season.capitalTotalLoot ?? 0, season.raidsCompleted ?? 0, ...totals,
             season.state === "ongoing" ? 1 : 0, nowIso());
         raidId = Number(r.lastInsertRowid);
       }
